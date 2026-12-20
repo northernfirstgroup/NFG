@@ -1,0 +1,35 @@
+*{box-sizing:border-box;margin:0}
+:root{--ink:#0d0c26;--deep:#15143a;--navy:#262459;--white:#fff;--mute:#b6b8dd;--line:rgba(255,255,255,.16);--sky:#8fb4f5}
+body{font-family:Outfit,system-ui,sans-serif;background:var(--ink);color:var(--white);line-height:1.6}
+a{color:inherit}:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line);background:rgba(13,12,38,.92)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:600}
+.brand img{width:38px;height:38px;border-radius:50%}
+nav a{text-decoration:none;color:var(--mute);margin-left:22px;font-weight:500}nav a:hover{color:#fff}
+.hero{background:radial-gradient(110% 120% at 90% 0%,var(--accent) 0%,var(--navy) 50%,var(--ink) 100%);padding:64px 0 56px}
+.hero .wrap{display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+.logo{width:150px;height:110px;background:#fff;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:10px;flex:none}
+.logo img{max-width:100%;max-height:100%;object-fit:contain}
+h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.05;letter-spacing:-.02em}
+.tag{color:#dcdcf5;margin-top:8px;font-size:1.1rem}
+.livery{margin-top:-1px;padding:48px 0 0}
+.livery img{width:100%;border-radius:18px;border:1px solid var(--line);display:block}
+.livery p{color:var(--mute);font-size:.9rem;margin-top:8px}
+section{padding:48px 0}
+h2{font-size:1.7rem;margin-bottom:16px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border-block:1px solid var(--line)}
+.facts div{padding:20px 22px;border-right:1px solid var(--line)}
+.facts div:last-child{border-right:0}
+.facts span{display:block;color:var(--mute);font-size:.9rem}
+.facts b{font-size:1.25rem;font-weight:600}
+.about{max-width:64ch;color:#dcdcf5}
+.about p+p{margin-top:12px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:.95rem}
+td:last-child{color:var(--accent2)}
+.back{display:inline-block;margin-top:8px;font-weight:600;text-decoration:none;border-bottom:2px solid var(--accent2)}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--mute);font-size:.95rem}
+@media(max-width:640px){.facts div{border-right:0;border-bottom:1px solid var(--line)}}
