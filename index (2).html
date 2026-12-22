@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northern-First Group</title>
+<meta name="description" content="Northern-First Group (NFG): airlines in The Airline Simulator.">
+<link rel="icon" href="img/nfg.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#262459; --deep:#15143a; --ink:#0d0c26;
+  --blue:#4b6fd6; --sky:#8fb4f5; --violet:#6d4fc2; --lilac:#b9a7f0;
+  --white:#fff; --mute:#b6b8dd;
+  --line:rgba(255,255,255,.16);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Outfit,system-ui,sans-serif;background:var(--ink);color:var(--white);line-height:1.6}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:5;background:rgba(13,12,38,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:600;font-size:1.05rem}
+.brand img{width:38px;height:38px;border-radius:50%}
+nav{display:flex;gap:26px}
+nav a{text-decoration:none;color:var(--mute);font-weight:500}
+nav a:hover{color:var(--white)}
+.hero{background:radial-gradient(120% 90% at 85% 0%,var(--violet) 0%,var(--navy) 45%,var(--ink) 100%);padding:96px 0 88px;position:relative;overflow:hidden}
+.hero h1{font-size:clamp(2.6rem,7vw,5.2rem);line-height:1.02;font-weight:700;letter-spacing:-.02em;max-width:12ch}
+.hero p{margin-top:24px;max-width:46ch;font-size:1.2rem;color:#dcdcf5}
+.hero .btns{margin-top:36px;display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 26px;border-radius:999px;font-weight:600;text-decoration:none;border:2px solid var(--white)}
+.btn.solid{background:var(--white);color:var(--navy)}
+.btn:hover{background:var(--sky);border-color:var(--sky);color:var(--ink)}
+.swoosh{position:absolute;right:-60px;bottom:-40px;width:520px;opacity:.14;pointer-events:none}
+section{padding:80px 0}
+h2{font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.01em;margin-bottom:10px}
+.lead{color:var(--mute);max-width:54ch;margin-bottom:40px}
+.stats{display:flex;flex-wrap:wrap;gap:0;border-block:1px solid var(--line)}
+.stats div{flex:1 1 200px;padding:26px 24px;border-right:1px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font-size:2rem;font-weight:600}
+.stats span{color:var(--mute)}
+.airlines{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
+.card{display:flex;flex-direction:column;background:var(--deep);border:1px solid var(--line);border-radius:20px;padding:26px;text-decoration:none;transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--sky);transform:translateY(-3px)}
+.logo{height:84px;width:100%;background:#fff;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:10px;margin-bottom:20px}
+.logo img{max-height:100%;max-width:100%;object-fit:contain}
+.card h3{font-size:1.3rem}
+.card .meta{color:var(--sky);font-weight:500;margin:2px 0 12px}
+.card p{color:var(--mute);font-size:.95rem;flex:1}
+.card .go{margin-top:18px;font-weight:600}
+#news{background:var(--deep)}
+.news{display:grid;gap:16px}
+.post{border:1px dashed var(--line);border-radius:16px;padding:22px;color:var(--mute)}
+footer{padding:40px 0;border-top:1px solid var(--line);color:var(--mute);font-size:.95rem}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:640px){nav{gap:16px}.stats div{border-right:0;border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="#top"><img src="img/nfg.png" alt="">Northern-First Group</a>
+  <nav aria-label="Main"><a href="#airlines">Airlines</a><a href="#news">News</a><a href="account.html">Member login</a></nav>
+</div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+  <h1>One group. Many airlines.</h1>
+  <p>Northern-First Group brings together a growing family of airlines in The Airline Simulator.</p>
+  <div class="btns"><a class="btn solid" href="#airlines">Meet the airlines</a><a class="btn" href="#news">Read the news</a></div>
+</div>
+<img class="swoosh" src="img/nfg.png" alt="">
+</div>
+
+<div class="wrap"><div class="stats">
+  <div><b id="st-air">-</b><span>airlines in the group</span></div>
+  <div><b id="st-hub">-</b><span>hub cities</span></div>
+</div></div>
+
+<section id="airlines"><div class="wrap">
+  <h2>Our airlines</h2>
+  <p class="lead">Each airline runs its own hub, fleet and network. Pick one to see its details.</p>
+  <div class="airlines" id="grid"><p class="lead">Loading airlines...</p></div>
+</div></section>
+
+<section id="news"><div class="wrap">
+  <h2>Group news</h2>
+  <p class="lead">Announcements from NFG and its airlines will appear here.</p>
+  <div class="news"><div class="post">No news yet. Posts added by group admins will show up here.</div></div>
+</div></section>
+
+<section id="login"><div class="wrap">
+  <h2>Member login</h2>
+  <p class="lead">Airline owners log in with Discord to post news and manage their airline.</p>
+  <a class="btn solid" href="account.html">Member login</a>
+</div></section>
+</main>
+
+<footer><div class="wrap"><span>Northern-First Group</span><span>A fan-made group in The Airline Simulator</span></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=2"></script>
+<script>
+(function(){
+var grid=document.getElementById('grid'),cfg=window.NFG_CONFIG;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function msg(t){grid.innerHTML='<p class="lead">'+t+'</p>';}
+if(!cfg||!cfg.SUPABASE_URL||!cfg.SUPABASE_KEY){msg('The airline list could not be loaded: config.js did not load or is missing a value.');return;}
+if(typeof supabase==='undefined'){msg('The airline list could not be loaded: the Supabase script did not load (try without an ad blocker).');return;}
+var sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_KEY);
+sb.from('airlines').select('slug,name,code,hub,tagline,img,sort_order').order('sort_order').then(function(r){
+  if(r.error){msg('The airline list could not be loaded: '+esc(r.error.message||r.error.code||'unknown error'));return;}
+  if(!r.data||!r.data.length){msg('The database returned no airlines. Check the airlines table has rows and that its read policy exists.');return;}
+  grid.innerHTML=r.data.map(function(a){
+    var meta=[a.code,a.hub].filter(Boolean).join(' \u00b7 ');
+    return '<a class="card" href="airline.html?a='+encodeURIComponent(a.slug)+'"><div class="logo"><img src="img/'+esc(a.img||a.slug)+'.png" alt="'+esc(a.name)+' logo"></div><h3>'+esc(a.name)+'</h3><div class="meta">'+esc(meta||'Details coming soon')+'</div><p>'+esc(a.tagline||'')+'</p><span class="go">View '+esc(a.name)+'</span></a>';
+  }).join('');
+  document.getElementById('st-air').textContent=r.data.length;
+  var hubs={};r.data.forEach(function(a){if(a.hub)hubs[a.hub.toLowerCase()]=1;});
+  document.getElementById('st-hub').textContent=Object.keys(hubs).length;
+});
+})();
+</script>
+</body>
+</html>
