@@ -1,0 +1,52 @@
+*{box-sizing:border-box;margin:0}
+:root{--ink:#0d0c26;--deep:#15143a;--navy:#262459;--white:#fff;--mute:#b6b8dd;--line:rgba(255,255,255,.16);--sky:#8fb4f5;--accent:#6d4fc2;--accent2:#b9a7f0}
+body{font-family:Outfit,system-ui,sans-serif;background:var(--ink);color:var(--white);line-height:1.6}
+a{color:inherit}:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line);background:rgba(13,12,38,.92)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:600}
+.brand img{width:38px;height:38px;border-radius:50%}
+nav a{text-decoration:none;color:var(--mute);margin-left:22px;font-weight:500}nav a:hover{color:#fff}
+.hero{background:radial-gradient(110% 120% at 90% 0%,var(--accent) 0%,var(--navy) 50%,var(--ink) 100%);padding:64px 0 56px}
+.hero .wrap{display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+.logo{width:170px;height:110px;background:#fff;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:10px;flex:none}
+.logo img{max-width:100%;max-height:100%;object-fit:contain}
+h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.05;letter-spacing:-.02em}
+.tag{color:#dcdcf5;margin-top:8px;font-size:1.1rem}
+.livery{padding:48px 0 0;overflow:hidden}
+.livery img{width:100%;display:block;filter:drop-shadow(0 18px 28px rgba(0,0,0,.45))}
+.livery p{color:var(--mute);font-size:.9rem;margin-top:8px}
+.js .slide{opacity:0;transform:translateX(22vw);transition:transform 1.2s cubic-bezier(.2,.7,.2,1),opacity 1s ease}
+.js .slide.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.js .slide{opacity:1;transform:none;transition:none}}
+section{padding:48px 0}
+h2{font-size:1.7rem;margin-bottom:16px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border-block:1px solid var(--line)}
+.facts div{padding:20px 22px;border-right:1px solid var(--line)}
+.facts div:last-child{border-right:0}
+.facts span{display:block;color:var(--mute);font-size:.9rem}
+.facts b{font-size:1.25rem;font-weight:600}
+.about{max-width:64ch;color:#dcdcf5}.about p+p{margin-top:12px}.muted{color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:.95rem}
+td:last-child{color:var(--accent2)}
+.back{display:inline-block;font-weight:600;text-decoration:none;border-bottom:2px solid var(--accent2)}
+.btn{display:inline-block;padding:11px 22px;border-radius:999px;font:600 1rem Outfit,sans-serif;text-decoration:none;border:2px solid #fff;background:#fff;color:#262459;cursor:pointer}
+.btn:hover{background:var(--sky);border-color:var(--sky);color:var(--ink)}
+.btn.ghost{background:none;color:#fff}
+.editbar{padding-top:28px}
+.modal{position:fixed;inset:0;background:rgba(5,5,20,.78);display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow:auto;z-index:20}
+.sheet{width:100%;max-width:640px;background:var(--deep);border:1px solid var(--line);border-radius:20px;padding:28px}
+.sheet h2{margin-bottom:18px}
+label{display:block;color:var(--mute);font-size:.9rem;margin:14px 0 5px}
+input,textarea{width:100%;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:var(--ink);color:#fff;font:1rem Outfit,sans-serif}
+textarea{min-height:130px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.frow{display:grid;grid-template-columns:1fr 150px 44px;gap:8px;margin-bottom:8px}
+.frow button{border:1px solid var(--line);background:none;color:#fff;border-radius:12px;cursor:pointer;font-size:1.1rem}
+.sheet .actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.msg{margin-top:12px;min-height:1.3em}.err{color:#ff9aa8}.ok{color:#8fe3b0}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--mute);font-size:.95rem}
+@media(max-width:640px){.facts div{border-right:0;border-bottom:1px solid var(--line)}.two{grid-template-columns:1fr}.frow{grid-template-columns:1fr 110px 44px}}
