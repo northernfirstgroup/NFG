@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News | Northern-First Group</title>
+<link rel="icon" href="img/nfg.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="airline.css?v=5">
+</head><body>
+<header><div class="wrap"><a class="brand" href="index.html"><img src="img/nfg.png" alt="">Northern-First Group</a>
+<nav aria-label="Main"><a href="index.html#airlines">Airlines</a><a href="news.html">News</a><a href="account.html">Member login</a></nav></div></header>
+<main id="root"><div class="wrap"><section><p class="muted">Loading...</p></section></div></main>
+<footer><div class="wrap">Northern-First Group &middot; A fan-made group in The Airline Simulator</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=2"></script>
+<script>
+var root=document.getElementById('root'),cfg=window.NFG_CONFIG,P=new URLSearchParams(location.search),FILTER=P.get('a'),SINGLE=P.get('p'),PAGE=10;
+var sb,AL={},ORDER=[],uid=null,isAdmin=false,mine=[],canPost=false,from=0,POSTS={};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fail(t,d){root.innerHTML='<div class="wrap"><section><h2>'+esc(t)+'</h2><p class="muted" style="margin-bottom:16px">'+esc(d)+'</p><a class="back" href="index.html">Back to the site</a></section></div>';}
+function pub(path){return sb.storage.from('news-images').getPublicUrl(path).data.publicUrl;}
+function fmt(d){return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+function paras(t){return String(t||'').split(/\n\s*\n/).filter(function(x){return x.trim();}).map(function(x){return '<p>'+esc(x).replace(/\n/g,'<br>')+'</p>';}).join('');}
+async function init(){
+  var a=await sb.from('airlines').select('slug,name,img,sort_order').order('sort_order');
+  if(a.error)return fail('Could not load the news',a.error.message);
+  (a.data||[]).forEach(function(x){AL[x.slug]=x;ORDER.push(x);});
+  var s=await sb.auth.getSession();
+  if(s.data.session){uid=s.data.session.user.id;var st=await sb.rpc('my_status');if(st.data){isAdmin=!!st.data.is_admin;mine=st.data.airlines||[];}}
+  canPost=isAdmin||mine.length>0;
+  var title=(!SINGLE&&FILTER&&AL[FILTER])?AL[FILTER].name+' news':'News';
+  root.innerHTML='<div class="hero"><div class="wrap"><div><h1>'+esc(title)+'</h1><p class="tag">Announcements from Northern-First Group and its airlines.</p></div></div></div><div class="wrap"><section>'+(canPost?'<p style="margin-bottom:24px"><button class="btn" id="new">Write a post</button></p>':'')+'<div id="list"></div><div id="more"></div></section></div>';
+  var nb=document.getElementById('new');if(nb)nb.onclick=function(){openEditor(null);};
+  document.getElementById('list').addEventListener('click',function(e){
+    var t=e.target;
+    if(t.classList.contains('thumb')){var lb=document.createElement('div');lb.className='lightbox';lb.innerHTML='<img src="'+esc(t.dataset.full)+'" alt="">';lb.onclick=function(){lb.remove();};document.body.appendChild(lb);}
+    if(t.dataset.edit)openEditor(POSTS[t.dataset.edit]);
+    if(t.dataset.del)removePost(POSTS[t.dataset.del]);
+  });
+  loadMore(true);
+}
+function card(p){
+  var al=p.airline_slug?AL[p.airline_slug]:null;
+  var who=al?'<a class="who" href="airline.html?a='+encodeURIComponent(al.slug)+'"><img src="img/'+esc(al.img||al.slug)+'.png" alt="">'+esc(al.name)+'</a>':'<span class="who"><img src="img/nfg.png" alt="">Northern-First Group</span>';
+  var imgs=(p.images||[]).map(function(x,i){var u=pub(x);return '<img class="thumb" data-full="'+esc(u)+'" src="'+esc(u)+'" alt="Image '+(i+1)+' for '+esc(p.title)+'" loading="lazy">';}).join('');
+  var can=uid&&(p.author_id===uid||isAdmin);
+  return '<article class="np" id="p-'+esc(p.id)+'">'+who+'<h2><a href="news.html?p='+esc(p.id)+'" style="text-decoration:none">'+esc(p.title)+'</a></h2><div class="meta">'+fmt(p.created_at)+(p.updated_at&&p.updated_at>p.created_at&&(new Date(p.updated_at)-new Date(p.created_at))>60000?' &middot; edited':'')+'</div><div class="txt">'+paras(p.body)+'</div>'+(imgs?'<div class="gallery">'+imgs+'</div>':'')+(can?'<div class="acts"><button class="btn ghost" data-edit="'+esc(p.id)+'">Edit</button><button class="btn ghost" data-del="'+esc(p.id)+'">Delete</button></div>':'')+'</article>';
+}
+async function loadMore(reset){
+  var list=document.getElementById('list'),more=document.getElementById('more');
+  if(reset){from=0;POSTS={};list.innerHTML='<p class="muted">Loading...</p>';}
+  var q=sb.from('posts').select('*').order('created_at',{ascending:false});
+  if(SINGLE)q=q.eq('id',SINGLE);else{if(FILTER)q=q.eq('airline_slug',FILTER);q=q.range(from,from+PAGE-1);}
+  var r=await q;
+  if(r.error){list.innerHTML='<p class="err">Could not load news: '+esc(r.error.message)+'</p>';return;}
+  if(reset)list.innerHTML='';
+  if(!r.data.length&&from===0){list.innerHTML='<p class="muted">No news yet.</p>';more.innerHTML=SINGLE?'<a class="back" href="news.html">All news</a>':'';return;}
+  r.data.forEach(function(p){POSTS[p.id]=p;list.insertAdjacentHTML('beforeend',card(p));});
+  from+=r.data.length;
+  if(SINGLE){more.innerHTML='<a class="back" href="news.html">All news</a>';return;}
+  more.innerHTML=r.data.length===PAGE?'<button class="btn ghost" id="moreb">Load more</button>':'';
+  var mb=document.getElementById('moreb');if(mb)mb.onclick=function(){loadMore(false);};
+}
+async function removePost(p){
+  if(!p||!confirm('Delete this post? This cannot be undone.'))return;
+  var r=await sb.from('posts').delete().eq('id',p.id);
+  if(r.error){alert('Could not delete: '+r.error.message);return;}
+  if((p.images||[]).length)sb.storage.from('news-images').remove(p.images);
+  if(SINGLE)location.href='news.html';else loadMore(true);
+}
+function shrink(file){return new Promise(function(res,rej){
+  var im=new Image(),u=URL.createObjectURL(file);
+  im.onload=function(){var s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){URL.revokeObjectURL(u);b?res(b):rej(new Error('Could not process an image'));},'image/jpeg',0.86);};
+  im.onerror=function(){rej(new Error('One of the files is not a valid image'));};im.src=u;});}
+function openEditor(p){
+  var keep=p?(p.images||[]).slice():[],adds=[],MAX=6,m=document.createElement('div');m.className='modal';
+  var opts=isAdmin?[['','Northern-First Group (whole group)']].concat(ORDER.map(function(a){return [a.slug,a.name];})):mine.map(function(a){return [a.slug,a.name];});
+  if(p&&p.airline_slug&&!opts.some(function(o){return o[0]===p.airline_slug;}))opts.push([p.airline_slug,(AL[p.airline_slug]||{}).name||p.airline_slug]);
+  var cur={slug:p?(p.airline_slug||''):(opts[0]?opts[0][0]:''),title:p?p.title:'',body:p?p.body:''};
+  function grab(){var s=m.querySelector('#e-air');if(!s)return;cur.slug=s.value;cur.title=m.querySelector('#e-title').value;cur.body=m.querySelector('#e-body').value;}
+  function draw(msg){
+    var room=MAX-keep.length-adds.length;
+    m.innerHTML='<div class="sheet" role="dialog" aria-label="Post editor"><h2>'+(p?'Edit post':'Write a post')+'</h2>'+
+    '<label for="e-air">Posting as</label><select id="e-air">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===cur.slug?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>'+
+    '<label for="e-title">Title</label><input id="e-title" maxlength="120" value="'+esc(cur.title)+'">'+
+    '<label for="e-body">Text (a blank line starts a new paragraph)</label><textarea id="e-body" maxlength="5000" style="min-height:180px">'+esc(cur.body)+'</textarea>'+
+    '<label>Images (up to '+MAX+')</label><div class="previews">'+
+    keep.map(function(x,i){return '<div class="pv"><img src="'+esc(pub(x))+'" alt=""><button type="button" data-k="'+i+'" aria-label="Remove image">&times;</button></div>';}).join('')+
+    adds.map(function(x,i){return '<div class="pv"><img src="'+esc(x.url)+'" alt=""><button type="button" data-a="'+i+'" aria-label="Remove image">&times;</button></div>';}).join('')+'</div>'+
+    (room>0?'<input id="e-files" type="file" accept="image/*" multiple>':'<p class="muted">Image limit reached.</p>')+
+    '<div class="msg'+(msg&&msg.err?' err':'')+'" id="e-msg">'+esc(msg?msg.t:'')+'</div><div class="actions"><button class="btn" id="e-save" type="button">'+(p?'Save changes':'Publish')+'</button><button class="btn ghost" id="e-cancel" type="button">Cancel</button></div></div>';
+    m.querySelectorAll('[data-k]').forEach(function(b){b.onclick=function(){grab();keep.splice(+b.dataset.k,1);draw();};});
+    m.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){grab();URL.revokeObjectURL(adds[+b.dataset.a].url);adds.splice(+b.dataset.a,1);draw();};});
+    var f=m.querySelector('#e-files');
+    if(f)f.onchange=async function(){grab();var list=[].slice.call(f.files).slice(0,room);try{for(var i=0;i<list.length;i++){var b=await shrink(list[i]);adds.push({blob:b,url:URL.createObjectURL(b)});}draw();}catch(e){draw({t:e.message,err:1});}};
+    m.querySelector('#e-cancel').onclick=function(){adds.forEach(function(a){URL.revokeObjectURL(a.url);});m.remove();};
+    m.querySelector('#e-save').onclick=save;
+  }
+  async function save(){
+    grab();var msg=m.querySelector('#e-msg'),btn=m.querySelector('#e-save');
+    if(!cur.title.trim()||!cur.body.trim()){msg.className='msg err';msg.textContent='Please add a title and some text.';return;}
+    btn.disabled=true;msg.className='msg';msg.textContent='Saving...';
+    try{
+      var paths=[];
+      for(var i=0;i<adds.length;i++){var path=uid+'/'+Date.now()+'-'+i+'.jpg';var up=await sb.storage.from('news-images').upload(path,adds[i].blob,{contentType:'image/jpeg'});if(up.error)throw up.error;paths.push(path);}
+      var row={airline_slug:cur.slug||null,title:cur.title.trim(),body:cur.body.trim(),images:keep.concat(paths)};
+      var r;
+      if(p){row.updated_at=new Date().toISOString();r=await sb.from('posts').update(row).eq('id',p.id);}
+      else r=await sb.from('posts').insert(row);
+      if(r.error)throw r.error;
+      if(p){var gone=(p.images||[]).filter(function(x){return keep.indexOf(x)<0;});if(gone.length)sb.storage.from('news-images').remove(gone);}
+      adds.forEach(function(a){URL.revokeObjectURL(a.url);});m.remove();loadMore(true);
+    }catch(e){btn.disabled=false;msg.className='msg err';msg.textContent=e.message||'Could not save';}
+  }
+  draw();document.body.appendChild(m);
+}
+if(!cfg||!cfg.SUPABASE_URL||!cfg.SUPABASE_KEY){fail('Site not set up','config.js is missing or incomplete.');}
+else if(typeof supabase==='undefined'){fail('Could not load','The Supabase script did not load. Try again without an ad blocker.');}
+else{sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_KEY);init();}
+</script>
+</body></html>
