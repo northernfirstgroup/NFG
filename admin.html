@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin tools | Northern-First Group</title>
+<link rel="icon" href="img/nfg.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="airline.css?v=7">
+<style>
+.panelbox{background:var(--deep);border:1px solid var(--line);border-radius:18px;padding:26px;margin-bottom:26px}
+.panelbox h2{margin-bottom:6px}.hint{color:var(--mute);font-size:.9rem;margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row3 input{flex:1;min-width:140px}
+.cols{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.cols input[type=color]{width:54px;height:40px;padding:2px;border-radius:10px;cursor:pointer}
+details.acard{background:var(--ink);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+details.acard summary{cursor:pointer;padding:14px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+details.acard summary::-webkit-details-marker{display:none}
+details.acard .body{padding:0 16px 16px;border-top:1px solid var(--line)}
+.tagpill{padding:2px 10px;border-radius:999px;background:rgba(143,180,245,.18);color:var(--sky);font-size:.8rem}
+.arow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sm{padding:7px 16px;font-size:.9rem}
+.danger{border-color:#ff9aa8;color:#ff9aa8}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#262459;padding:12px 20px;border-radius:12px;font-weight:600;z-index:6000;max-width:90vw;display:none}
+#toast.err{background:#ffd7dd;color:#7a1020}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="wrap"><a class="brand" href="index.html"><img src="img/nfg.png" alt="">Northern-First Group</a>
+<nav aria-label="Main"><a href="index.html#airlines">Airlines</a><a href="news.html">News</a><a href="routes.html">Route map</a><a href="account.html">Account</a></nav></div></header>
+<main id="root"><div class="wrap"><section><p class="muted">Loading...</p></section></div></main>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=2"></script>
+<script src="imgtools.js?v=2"></script>
+<script>
+var root=document.getElementById('root'),cfg=window.NFG_CONFIG,sb,AIR=[],ED={},CODES={},ADM=[],pend={logo:null,livery:null},raw={logo:null,livery:null};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fail(t,d,link){root.innerHTML='<div class="wrap"><section><h2>'+esc(t)+'</h2><p class="muted" style="margin-bottom:16px">'+esc(d)+'</p><a class="btn" href="'+(link||'index.html')+'">'+(link?'Go to login':'Back to the site')+'</a></section></div>';}
+var tt;function say(t,err){var e=document.getElementById('toast');e.textContent=t;e.className=err?'err':'';e.style.display='block';clearTimeout(tt);tt=setTimeout(function(){e.style.display='none';},err?7000:3500);}
+async function rpc(n,a){var r=await sb.rpc(n,a);if(r.error)throw new Error(r.error.message);return r.data;}
+function slugify(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,39);}
+function genCode(){var A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',b=crypto.getRandomValues(new Uint8Array(16)),o='',i;for(i=0;i<16;i++){o+=A[b[i]%A.length];if(i%4===3&&i<15)o+='-';}return o;}
+function parseIds(t){var out=[],bad=[];String(t||'').split(/\n/).forEach(function(l){l=l.trim();if(!l)return;var p=l.split(/[\s,]+/),id=p.shift();if(/^[0-9]{15,22}$/.test(id))out.push({id:id,note:p.join(' ')});else bad.push(id);});return {list:out,bad:bad};}
+async function loadAll(){
+  var a=await sb.from('airlines').select('slug,name,code,hub,owner_id,accent,accent2,sort_order').order('sort_order');
+  if(a.error)throw new Error(a.error.message);AIR=a.data||[];
+  ED=(await rpc('admin_get_editors'))||{};CODES=(await rpc('admin_get_codes'))||{};ADM=(await rpc('admin_list_admins'))||[];
+}
+function addForm(){
+  return '<div class="panelbox" id="addbox"><h2>Add a new airline</h2><p class="hint">Fill in what you know. Everything except the name can be changed later on the airline\'s own page.</p>'+
+  '<div class="grid2"><div><label for="n-name">Airline name</label><input id="n-name" maxlength="80"></div><div><label for="n-slug">Web address (airline.html?a=...)</label><input id="n-slug" maxlength="39" placeholder="made from the name"></div>'+
+  '<div><label for="n-code">Airline code</label><input id="n-code" maxlength="10"></div><div><label for="n-hub">Hub</label><input id="n-hub" maxlength="80" placeholder="e.g. Manchester (MAN)"></div>'+
+  '<div><label for="n-owner">Owner name</label><input id="n-owner" maxlength="80"></div><div><label for="n-tag">One-line summary</label><input id="n-tag" maxlength="160"></div></div>'+
+  '<label for="n-about">About</label><textarea id="n-about" maxlength="3000" style="min-height:90px"></textarea>'+
+  '<label style="margin-top:18px">Logo (shown on a white tile)</label><div class="imgrow"><div class="imgprev light"><img id="p-logo" alt="" style="display:none"></div><div class="imgctl"><input type="file" id="f-logo" accept="image/png,image/jpeg,image/webp"><label class="chk"><input type="checkbox" id="c-logo" checked> Remove a plain background</label><div class="muted" id="s-logo"></div></div></div>'+
+  '<label style="margin-top:18px">Livery picture (side view)</label><div class="imgrow"><div class="imgprev"><img id="p-livery" alt="" style="display:none"></div><div class="imgctl"><input type="file" id="f-livery" accept="image/png,image/jpeg,image/webp"><label class="chk"><input type="checkbox" id="c-livery" checked> Remove a plain background</label><div class="muted" id="s-livery"></div></div></div>'+
+  '<label style="margin-top:18px">Page colours (picked from the livery automatically, change if you like)</label><div class="cols"><label class="chk" style="margin:0">Main <input type="color" id="n-acc" value="#5a3fb0"></label><label class="chk" style="margin:0">Light <input type="color" id="n-acc2" value="#b9a7f0"></label></div>'+
+  '<label for="n-ids" style="margin-top:18px">Who can edit it: Discord user IDs, one per line (a name after the ID is optional)</label><textarea id="n-ids" style="min-height:80px" placeholder="123456789012345678 Finn"></textarea>'+
+  '<label for="n-codei">Secret code (optional, lets someone claim the airline without their ID being listed)</label><div class="row3"><input id="n-codei" autocomplete="off"><button class="btn ghost sm" type="button" data-act="ngen">Generate</button></div>'+
+  '<div class="actions"><button class="btn" type="button" data-act="create">Create airline</button></div></div>';
+}
+function manage(){
+  return '<div class="panelbox"><h2>Manage airlines</h2><p class="hint">Open an airline to change who can edit it, its secret code and colours, or delete it. Page text, fleet, links and pictures are edited on the airline\'s own page with its Edit button.</p>'+AIR.map(function(a){
+    var eds=(ED[a.slug]||[]).map(function(e){return e.id+(e.note?' '+e.note:'');}).join('\n');
+    return '<details class="acard" data-s="'+esc(a.slug)+'"><summary><b>'+esc(a.name)+'</b><span class="muted">'+esc([a.code,a.hub].filter(Boolean).join(' · '))+'</span>'+(a.owner_id?'<span class="tagpill">claimed with code</span>':'')+'<span class="tagpill">'+((ED[a.slug]||[]).length)+' by ID</span></summary><div class="body">'+
+    '<label>Who can edit (Discord user IDs, one per line, name optional)</label><textarea data-ed style="min-height:80px">'+esc(eds)+'</textarea><button class="btn ghost sm" data-act="saveed" type="button">Save editors</button>'+
+    '<label>Secret code (empty = no code)</label><div class="row3"><input data-code autocomplete="off" value="'+esc(CODES[a.slug]||'')+'"><button class="btn ghost sm" data-act="gen" type="button">Generate</button><button class="btn ghost sm" data-act="savecode" type="button">Save code</button>'+(a.owner_id?'<button class="btn ghost sm" data-act="release" type="button">Release the person who claimed it</button>':'')+'</div>'+
+    '<label>Page colours</label><div class="cols"><input type="color" data-c1 value="'+esc(a.accent||'#5a3fb0')+'"><input type="color" data-c2 value="'+esc(a.accent2||'#b9a7f0')+'"><button class="btn ghost sm" data-act="savecol" type="button">Save colours</button></div>'+
+    '<div class="row3" style="margin-top:18px"><a class="btn ghost sm" href="airline.html?a='+encodeURIComponent(a.slug)+'">Open its page</a><button class="btn ghost sm danger" data-act="del" type="button">Delete airline</button></div></div></details>';}).join('')+'</div>';
+}
+function admins(){
+  return '<div class="panelbox"><h2>Admins</h2><p class="hint">Admins can do everything on this page. Only add people you fully trust.</p>'+ADM.map(function(a){return '<div class="arow"><span><code>'+esc(a.id)+'</code> '+esc(a.note)+'</span><button class="btn ghost sm danger" data-act="rmadm" data-id="'+esc(a.id)+'" type="button">Remove</button></div>';}).join('')+
+  '<label style="margin-top:16px">Add an admin</label><div class="row3"><input id="a-id" placeholder="Discord user ID"><input id="a-note" placeholder="Name (optional)" maxlength="60"><button class="btn sm" data-act="addadm" type="button">Add</button></div></div>';
+}
+function draw(){
+  var open={};root.querySelectorAll('details[open]').forEach(function(d){open[d.dataset.s]=1;});
+  document.getElementById('mng').innerHTML=manage();document.getElementById('adm').innerHTML=admins();
+  root.querySelectorAll('details.acard').forEach(function(d){if(open[d.dataset.s])d.open=true;});
+}
+async function proc(k){
+  var s=document.getElementById('s-'+k);if(!raw[k])return;s.textContent='Processing...';
+  try{var b=await prepImage(raw[k],k==='logo'?800:1800,document.getElementById('c-'+k).checked,k==='logo');
+    if(b.size>4900000)throw new Error('That image is too large even after shrinking.');
+    if(pend[k])URL.revokeObjectURL(pend[k].url);pend[k]={blob:b,url:URL.createObjectURL(b)};
+    var im=document.getElementById('p-'+k);im.src=pend[k].url;im.style.display='';s.textContent='Ready.';
+    if(k==='livery'){var c=await livColors(b);if(c){document.getElementById('n-acc').value=c.accent;document.getElementById('n-acc2').value=c.accent2;s.textContent='Ready. Page colours were picked from it.';}}
+  }catch(e){s.textContent=e.message;}
+}
+function wireAdd(){
+  var nm=document.getElementById('n-name'),sl=document.getElementById('n-slug'),touched=false;
+  sl.oninput=function(){touched=true;};nm.oninput=function(){if(!touched)sl.value=slugify(nm.value);};
+  ['logo','livery'].forEach(function(k){
+    document.getElementById('f-'+k).onchange=function(e){if(e.target.files[0]){raw[k]=e.target.files[0];proc(k);}};
+    document.getElementById('c-'+k).onchange=function(){if(raw[k])proc(k);};
+  });
+}
+async function create(btn){
+  var g=function(i){return document.getElementById(i).value;},ids=parseIds(g('n-ids'));
+  if(!g('n-name').trim()){say('Please give the airline a name.',1);return;}
+  if(ids.bad.length){say('These do not look like Discord IDs: '+ids.bad.join(', '),1);return;}
+  var slug=slugify(g('n-slug')||g('n-name'));if(!slug){say('Please give it a web address.',1);return;}
+  btn.disabled=true;say('Creating...');
+  try{
+    await rpc('admin_create_airline',{p_data:{slug:slug,name:g('n-name'),code:g('n-code'),hub:g('n-hub'),owner_name:g('n-owner'),tagline:g('n-tag'),about:g('n-about'),accent:g('n-acc'),accent2:g('n-acc2')}});
+    var k,ks=['logo','livery'],warn='';
+    for(var i=0;i<2;i++){k=ks[i];if(!pend[k])continue;
+      try{var path=slug+'/'+k+'-'+Date.now()+'.png',up=await sb.storage.from('airline-images').upload(path,pend[k].blob,{contentType:'image/png'});if(up.error)throw up.error;await rpc('set_airline_image',{p_slug:slug,p_kind:k,p_path:path});}
+      catch(e){warn+=' The '+k+' did not upload ('+e.message+'); add it from the airline page.';}}
+    if(ids.list.length)await rpc('admin_set_editors',{p_slug:slug,p_list:ids.list});
+    var code=g('n-codei').trim();if(code)await rpc('admin_set_code',{p_slug:slug,p_code:code});
+    say('Created '+g('n-name')+'.'+warn,!!warn);
+    pend={logo:null,livery:null};raw={logo:null,livery:null};
+    document.getElementById('addbox').outerHTML=addForm();wireAdd();
+    await loadAll();draw();
+    var d=root.querySelector('details[data-s="'+slug+'"]');if(d){d.open=true;if(d.scrollIntoView)d.scrollIntoView({behavior:'smooth',block:'center'});}
+  }catch(e){say(e.message,1);}
+  var b2=document.querySelector('[data-act="create"]');if(b2)b2.disabled=false;
+}
+async function onClick(e){
+  var b=e.target.closest('[data-act]');if(!b)return;var act=b.dataset.act,card=b.closest('.acard'),slug=card&&card.dataset.s;
+  try{
+    if(act==='create')return create(b);
+    if(act==='ngen'){document.getElementById('n-codei').value=genCode();return;}
+    if(act==='gen'){card.querySelector('[data-code]').value=genCode();return;}
+    if(act==='saveed'){var p=parseIds(card.querySelector('[data-ed]').value);if(p.bad.length){say('These do not look like Discord IDs: '+p.bad.join(', '),1);return;}await rpc('admin_set_editors',{p_slug:slug,p_list:p.list});say('Editors saved.');await loadAll();draw();return;}
+    if(act==='savecode'){await rpc('admin_set_code',{p_slug:slug,p_code:card.querySelector('[data-code]').value});say('Code saved.');await loadAll();draw();return;}
+    if(act==='savecol'){await rpc('admin_set_colours',{p_slug:slug,p_accent:card.querySelector('[data-c1]').value,p_accent2:card.querySelector('[data-c2]').value});say('Colours saved.');await loadAll();draw();return;}
+    if(act==='release'){if(!confirm('Release the person who claimed this airline with the code? They will lose edit access unless listed by ID.'))return;await rpc('admin_clear_owner',{p_slug:slug});say('Released.');await loadAll();draw();return;}
+    if(act==='del'){
+      var name=(AIR.filter(function(a){return a.slug===slug;})[0]||{}).name||slug;
+      if(prompt('This permanently deletes '+name+', its fleet, route map and news posts. Type its web address ('+slug+') to confirm:')!==slug)return;
+      try{var l=await sb.storage.from('airline-images').list(slug);if(l.data&&l.data.length)await sb.storage.from('airline-images').remove(l.data.map(function(f){return slug+'/'+f.name;}));}catch(x){}
+      await rpc('admin_delete_airline',{p_slug:slug});say('Deleted '+name+'.');await loadAll();draw();return;}
+    if(act==='addadm'){await rpc('admin_add_admin',{p_id:document.getElementById('a-id').value,p_note:document.getElementById('a-note').value});say('Admin added.');await loadAll();draw();document.getElementById('a-id').value='';document.getElementById('a-note').value='';return;}
+    if(act==='rmadm'){if(!confirm('Remove this admin?'))return;await rpc('admin_remove_admin',{p_id:b.dataset.id});say('Admin removed.');await loadAll();draw();return;}
+  }catch(err){say(err.message,1);}
+}
+async function init(){
+  var s=await sb.auth.getSession();
+  if(!s.data.session)return fail('Please log in','The admin tools are for logged-in admins.','account.html');
+  var st=await sb.rpc('my_status');
+  if(!st.data||!st.data.is_admin)return fail('Admins only','Your account does not have admin access.');
+  await loadAll();
+  root.innerHTML='<div class="wrap"><section><h1 style="font-size:2rem;margin-bottom:6px">Admin tools</h1><p class="muted" style="margin-bottom:26px">Add and manage airlines without touching the database.</p>'+addForm()+'<div id="mng"></div><div id="adm"></div></section></div>';
+  wireAdd();draw();root.addEventListener('click',onClick);
+}
+if(!cfg||!cfg.SUPABASE_URL||!cfg.SUPABASE_KEY){fail('Site not set up','config.js is missing or incomplete.');}
+else if(typeof supabase==='undefined'){fail('Could not load','The Supabase script did not load.');}
+else{sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_KEY);init().catch(function(e){fail('Something went wrong',e.message);});}
+</script>
+</body></html>
