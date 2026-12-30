@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route map | Northern-First Group</title>
+<link rel="icon" href="img/nfg.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="airline.css?v=7">
+<style>
+.mapwrap{display:grid;grid-template-columns:1fr 410px;height:calc(100vh - 68px);min-height:520px}
+#map{height:100%;background:#0d0c26;isolation:isolate}
+.modal{z-index:5000}
+.side{overflow:auto;background:var(--deep);border-left:1px solid var(--line);padding:22px}
+.side h1{font-size:1.5rem;letter-spacing:-.01em}.side h2{font-size:1.1rem;margin:18px 0 8px}
+.stats2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.stats2 div{background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats2 b{display:block;font-size:1.25rem}.stats2 span{color:var(--mute);font-size:.82rem}
+.rlist{display:grid;gap:6px;margin-top:10px}
+.ri{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--ink);color:#fff;font:500 .95rem Outfit,sans-serif;cursor:pointer}
+.ri:hover{border-color:var(--sky)}.ri small{color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.tbl{width:100%;font-size:.9rem}.tbl td,.tbl th{padding:8px 6px}
+.back2{background:none;border:0;color:var(--sky);font:600 .95rem Outfit,sans-serif;cursor:pointer;padding:0;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:none;color:#fff;font:500 .85rem Outfit,sans-serif;cursor:pointer}
+.chip.off{opacity:.4}
+.aptlabel{background:rgba(13,12,38,.88);border:1px solid rgba(255,255,255,.28);color:#fff;font:600 11px Outfit,sans-serif;padding:1px 6px;box-shadow:none}
+.leaflet-tooltip-top.aptlabel:before{display:none}
+.nolabels .aptlabel{display:none}
+.side input[type=search]{margin-top:10px}
+.upl{margin:14px 0}
+@media(max-width:860px){.mapwrap{display:block;height:auto}#map{height:56vh}.side{border-left:0;border-top:1px solid var(--line)}}
+</style></head><body>
+<header><div class="wrap"><a class="brand" href="index.html"><img src="img/nfg.png" alt="">Northern-First Group</a>
+<nav aria-label="Main"><a href="index.html#airlines">Airlines</a><a href="news.html">News</a><a href="routes.html">Route map</a><a href="account.html">Member login</a></nav></div></header>
+<main id="root"><div class="wrap"><section><p class="muted">Loading the map...</p></section></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=2"></script>
+<script>
+var root=document.getElementById('root'),cfg=window.NFG_CONFIG,SLUG=new URLSearchParams(location.search).get('a'),RAD=Math.PI/180;
+var sb,AIR={},ORDER=[],APT={},ROWS=[],ROUTES=[],canEdit=false,map,layer,LINES=[],selIdx=-1,hidden={},side;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fail(t,d){root.innerHTML='<div class="wrap"><section><h2>'+esc(t)+'</h2><p class="muted" style="margin-bottom:16px">'+esc(d)+'</p><a class="back" href="index.html">Back to the site</a></section></div>';}
+function n0(x){return Math.round(x).toLocaleString('en-GB');}
+function tm(s){s=+s||0;var h=Math.floor(s/3600)%24,m=Math.floor(s%3600/60);return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;}
+function dist(a,b){var p1=a[0]*RAD,p2=b[0]*RAD,dl=(b[1]-a[1])*RAD,dp=p2-p1,h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);return 6371*2*Math.asin(Math.min(1,Math.sqrt(h)));}
+function arc(a,b){
+  var p1=a[0]*RAD,l1=a[1]*RAD,p2=b[0]*RAD,l2=b[1]*RAD,v1=[Math.cos(p1)*Math.cos(l1),Math.cos(p1)*Math.sin(l1),Math.sin(p1)],v2=[Math.cos(p2)*Math.cos(l2),Math.cos(p2)*Math.sin(l2),Math.sin(p2)];
+  var w=Math.acos(Math.max(-1,Math.min(1,v1[0]*v2[0]+v1[1]*v2[1]+v1[2]*v2[2])));
+  if(w<1e-6)return [[a[0],a[1]],[b[0],b[1]]];
+  var n=Math.max(8,Math.min(90,Math.round(w*45))),pts=[],prev=null,i,t,s1,s2,v,lat,lon;
+  for(i=0;i<=n;i++){t=i/n;s1=Math.sin((1-t)*w)/Math.sin(w);s2=Math.sin(t*w)/Math.sin(w);v=[v1[0]*s1+v2[0]*s2,v1[1]*s1+v2[1]*s2,v1[2]*s1+v2[2]*s2];
+    lat=Math.atan2(v[2],Math.hypot(v[0],v[1]))/RAD;lon=Math.atan2(v[1],v[0])/RAD;
+    if(prev!==null){while(lon-prev>180)lon-=360;while(lon-prev<-180)lon+=360;}prev=lon;pts.push([lat,lon]);}
+  return pts;
+}
+/* ---- reading the game's flight data ---- */
+function compact(raw){
+  var arr=Array.isArray(raw)?raw:null,k;
+  if(!arr&&raw&&typeof raw==='object'){for(k in raw){if(Array.isArray(raw[k])){arr=raw[k];break;}}}
+  if(!arr)throw new Error('I could not find a list of flights in that file.');
+  var out=[],bad=0;
+  arr.forEach(function(f){
+    if(!f||typeof f!=='object'){bad++;return;}
+    var o=String(f.originAirport||'').toUpperCase(),d=String(f.destinationAirport||'').toUpperCase();
+    if(!/^[A-Z]{3}$/.test(o)||!/^[A-Z]{3}$/.test(d)){bad++;return;}
+    var as=f.aircraftAssignments&&typeof f.aircraftAssignments==='object'?Object.keys(f.aircraftAssignments).map(function(x){return f.aircraftAssignments[x];}):[];
+    var px=[0,0,0,0],pr=[0,0,0,0],pf=0,ac=[],dw={};
+    as.forEach(function(a){
+      px[0]+=+a.ecoPax||0;px[1]+=+a.premEcoPax||0;px[2]+=+a.bizPax||0;px[3]+=+a.firstPax||0;
+      pr[0]+=+a.ecoPrice||0;pr[1]+=+a.premEcoPrice||0;pr[2]+=+a.bizPrice||0;pr[3]+=+a.firstPrice||0;
+      pf+=+a.flightProfit||0;if(a.aircraftId)ac.push(String(a.aircraftId).slice(0,8));
+      (Array.isArray(a.dowList)?a.dowList:[]).forEach(function(x){dw[x]=1;});
+    });
+    if(as.length>1)pr=pr.map(function(x){return Math.round(x/as.length);});
+    out.push({o:o,d:d,n:[+f.outboundFlightNumber||0,+f.inboundFlightNumber||0],t:+f.departureDailyTimestamp||0,du:[+f.outboundFlightDuration||0,+f.inboundFlightDuration||0],dw:Object.keys(dw).map(Number).sort(),px:px,pr:pr,pf:pf,ac:ac,s:(f.isStopover===true||String(f.isStopover).toUpperCase()==='TRUE')?1:0});
+  });
+  if(!out.length)throw new Error('No flights with airport codes were found in that file.');
+  return {flights:out,skipped:bad};
+}
+function aggregate(fl,slug){
+  var m={};
+  fl.forEach(function(f){
+    var a=f.o,b=f.d;if(!a||!b||a===b)return;
+    var lo=a<b?a:b,hi=a<b?b:a,key=lo+'-'+hi,r=m[key];
+    if(!r)r=m[key]={slug:slug,a:lo,b:hi,fl:[],week:0,px:[0,0,0,0],price:[0,0,0,0],pn:0,profit:0,ac:{}};
+    r.fl.push(f);r.week+=(f.dw||[]).length;
+    (f.px||[]).forEach(function(v,i){r.px[i]+=v||0;});(f.pr||[]).forEach(function(v,i){r.price[i]+=v||0;});r.pn++;
+    r.profit+=f.pf||0;(f.ac||[]).forEach(function(x){r.ac[x]=1;});
+  });
+  return Object.keys(m).map(function(k){return m[k];});
+}
+/* ---- page ---- */
+async function init(){
+  var a=await sb.from('airlines').select('slug,name,img,logo_path,accent,accent2,sort_order').order('sort_order');
+  if(a.error)return fail('Could not load the map',a.error.message);
+  (a.data||[]).forEach(function(x){AIR[x.slug]=x;ORDER.push(x);});
+  if(SLUG&&!AIR[SLUG])return fail('Airline not found','There is no airline with that address.');
+  var s=await sb.auth.getSession();
+  if(s.data.session&&SLUG){var st=await sb.rpc('my_status');if(st.data)canEdit=!!st.data.is_admin||(st.data.airlines||[]).some(function(x){return x.slug===SLUG;});}
+  var ap=await fetch('airports.json');if(!ap.ok)return fail('Could not load airport positions','airports.json is missing from the site.');
+  APT=await ap.json();
+  await loadRows();
+  document.title=(SLUG?AIR[SLUG].name+' route map':'Route map')+' | Northern-First Group';
+  root.innerHTML='<div class="mapwrap"><div id="map" role="application" aria-label="Interactive route map"></div><aside class="side" id="side"></aside></div>';
+  side=document.getElementById('side');
+  map=L.map('map',{zoomControl:true,preferCanvas:true,worldCopyJump:true,minZoom:2,maxZoom:12,zoomSnap:.25}).setView([30,10],2.5);
+  var ck=cfg.CARTO_KEY&&String(cfg.CARTO_KEY).trim();
+  if(ck){L.tileLayer('https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key='+encodeURIComponent(ck),{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/basemaps">CARTO</a>',maxZoom:12}).addTo(map);}
+  else{try{var wr=await fetch('world.json');if(wr.ok){L.geoJSON(await wr.json(),{style:{color:'#4a5fa8',weight:.7,opacity:.7,fillColor:'#1b1a4d',fillOpacity:1},interactive:false}).addTo(map);map.attributionControl.addAttribution('Map data &copy; Natural Earth');}}catch(e){}}
+  layer=L.layerGroup().addTo(map);
+  map.on('zoomend',function(){document.getElementById('map').classList.toggle('nolabels',map.getZoom()<4);});
+  document.getElementById('map').classList.toggle('nolabels',map.getZoom()<4);
+  drawMap(true);panelHome();
+}
+async function loadRows(){
+  var q=sb.from('airline_routes').select('airline_slug,data,updated_at');if(SLUG)q=q.eq('airline_slug',SLUG);
+  var r=await q;ROWS=r.error?[]:(r.data||[]);
+  ROUTES=[];ROWS.forEach(function(row){ROUTES=ROUTES.concat(aggregate((row.data&&row.data.flights)||[],row.airline_slug));});
+}
+function col(r){return (AIR[r.slug]&&AIR[r.slug].accent2)||'#b9a7f0';}
+function drawMap(fit){
+  layer.clearLayers();LINES=[];selIdx=-1;
+  var deg={},all=[],missing={};
+  ROUTES.forEach(function(r,i){
+    var A=APT[r.a],B=APT[r.b];
+    if(!A||!B){if(!A)missing[r.a]=1;if(!B)missing[r.b]=1;LINES[i]=null;return;}
+    if(hidden[r.slug]){LINES[i]=null;return;}
+    var pts=arc(A,B),w=Math.min(6,1.4+r.week*.3),line=L.polyline(pts,{color:col(r),weight:w,opacity:.72,lineCap:'round',interactive:false}).addTo(layer);
+    var hit=L.polyline(pts,{color:'#000',weight:Math.max(16,w+10),opacity:0,lineCap:'round'}).addTo(layer);
+    line._w=w;LINES[i]=line;
+    hit.on('mouseover',function(){if(selIdx!==i)line.setStyle({opacity:1,weight:w+1.5});});
+    hit.on('mouseout',function(){if(selIdx!==i)line.setStyle({opacity:.72,weight:w});});
+    hit.on('click',function(){selectRoute(i);});
+    deg[r.a]=(deg[r.a]||0)+1;deg[r.b]=(deg[r.b]||0)+1;all=all.concat(pts);
+  });
+  Object.keys(deg).forEach(function(c){
+    var A=APT[c],m=L.circleMarker([A[0],A[1]],{radius:3.5+Math.min(8,Math.sqrt(deg[c])*1.6),color:'#b9a7f0',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(layer);
+    m.bindTooltip(c,{permanent:true,direction:'top',offset:[0,-4],className:'aptlabel'});
+    m.on('click',function(){panelAirport(c);});
+  });
+  layer._missing=Object.keys(missing);
+  if(fit&&all.length){map.fitBounds(L.latLngBounds(all),{padding:[40,40],maxZoom:6});}
+}
+function selectRoute(i){
+  if(selIdx>-1&&LINES[selIdx])LINES[selIdx].setStyle({color:col(ROUTES[selIdx]),opacity:.72,weight:LINES[selIdx]._w});
+  selIdx=i;if(LINES[i]){LINES[i].setStyle({color:'#fff',opacity:1,weight:LINES[i]._w+2});LINES[i].bringToFront();}
+  panelRoute(ROUTES[i]);
+}
+function nm(c){var a=APT[c];return a?(a[3]||a[2]).split(',')[0]:c;}
+function riBtn(r,i){return '<button class="ri" data-r="'+i+'"><span>'+(SLUG?'':'<i class="dot" style="background:'+esc(col(r))+'"></i>')+esc(r.a)+' &#8646; '+esc(r.b)+'<br><small>'+esc(nm(r.a))+' to '+esc(nm(r.b))+'</small></span><small>'+r.week+'/wk<br>'+(APT[r.a]&&APT[r.b]?n0(dist(APT[r.a],APT[r.b]))+' km':'')+'</small></button>';}
+function bindList(){
+  side.querySelectorAll('[data-r]').forEach(function(b){b.onclick=function(){var i=+b.dataset.r;selectRoute(i);if(LINES[i])map.fitBounds(LINES[i].getBounds(),{padding:[60,60],maxZoom:7});};});
+  var q=side.querySelector('#q');if(q)q.oninput=function(){var t=q.value.trim().toLowerCase();side.querySelectorAll('.ri').forEach(function(b){b.style.display=b.textContent.toLowerCase().indexOf(t)>-1?'':'none';});};
+}
+function head(){
+  var a=SLUG?AIR[SLUG]:null;
+  return (a?'<a class="back" href="airline.html?a='+encodeURIComponent(a.slug)+'" style="margin-bottom:12px">&larr; '+esc(a.name)+'</a>':'')+'<h1>'+(a?esc(a.name)+' route map':'Group route map')+'</h1>';
+}
+function panelHome(){
+  selIdx>-1&&LINES[selIdx]&&LINES[selIdx].setStyle({color:col(ROUTES[selIdx]),opacity:.72,weight:LINES[selIdx]._w});selIdx=-1;
+  var vis=ROUTES.filter(function(r){return !hidden[r.slug]&&APT[r.a]&&APT[r.b];}),ap={},wk=0,far=null;
+  vis.forEach(function(r){ap[r.a]=1;ap[r.b]=1;wk+=r.week;var d=dist(APT[r.a],APT[r.b]);if(!far||d>far.d)far={d:d,r:r};});
+  var h=head();
+  if(!ROUTES.length){
+    h+='<p class="muted" style="margin:14px 0">No route data has been uploaded yet.</p>';
+    if(canEdit)h+='<button class="btn" id="up">Upload flight data</button>';
+    else if(SLUG)h+='<p class="muted">The owner of this airline can upload it from this page.</p>';
+    side.innerHTML=h;wire();return;
+  }
+  if(!SLUG){h+='<div class="chips">'+ORDER.filter(function(a){return ROUTES.some(function(r){return r.slug===a.slug;});}).map(function(a){return '<button class="chip'+(hidden[a.slug]?' off':'')+'" data-f="'+esc(a.slug)+'"><i class="dot" style="background:'+esc(a.accent2||'#b9a7f0')+'"></i>'+esc(a.name)+'</button>';}).join('')+'</div>';}
+  h+='<div class="stats2"><div><b>'+vis.length+'</b><span>routes</span></div><div><b>'+Object.keys(ap).length+'</b><span>airports</span></div><div><b>'+n0(wk)+'</b><span>round trips per week</span></div><div><b>'+(far?n0(far.d)+' km':'-')+'</b><span>longest route'+(far?' ('+esc(far.r.a)+'-'+esc(far.r.b)+')':'')+'</span></div></div>';
+  if(canEdit)h+='<div class="upl"><button class="btn ghost" id="up">Update flight data</button></div>';
+  if(layer._missing&&layer._missing.length)h+='<p class="muted" style="font-size:.85rem">Airport codes not found, so not shown: '+esc(layer._missing.join(', '))+'</p>';
+  var order=ROUTES.map(function(r,i){return i;}).filter(function(i){return !hidden[ROUTES[i].slug];}).sort(function(x,y){return ROUTES[y].week-ROUTES[x].week;});
+  h+='<h2>Routes</h2><input type="search" id="q" placeholder="Search airports or cities" aria-label="Search routes"><div class="rlist">'+order.map(function(i){return riBtn(ROUTES[i],i);}).join('')+'</div>';
+  if(ROWS.length===1&&ROWS[0].updated_at)h+='<p class="muted" style="margin-top:16px;font-size:.85rem">Last updated '+new Date(ROWS[0].updated_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+'</p>';
+  side.innerHTML=h;bindList();wire();
+  side.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){var s=b.dataset.f;hidden[s]=!hidden[s];drawMap(false);panelHome();};});
+}
+function wire(){var u=side.querySelector('#up');if(u)u.onclick=openUpload;}
+function panelRoute(r){
+  var A=APT[r.a],B=APT[r.b],d=dist(A,B),air=AIR[r.slug],cls=['Economy','Premium economy','Business','First'],i;
+  var durs=[];r.fl.forEach(function(f){(f.du||[]).forEach(function(x){if(x)durs.push(x);});});
+  var avgD=durs.length?durs.reduce(function(a,b){return a+b;},0)/durs.length:0;
+  var h='<button class="back2" id="bk">&larr; All routes</button><h1>'+esc(r.a)+' &#8646; '+esc(r.b)+'</h1><p class="muted">'+esc(A[2])+' to '+esc(B[2])+'</p>';
+  if(!SLUG&&air)h+='<p style="margin-top:6px"><a class="who" href="airline.html?a='+encodeURIComponent(air.slug)+'"><i class="dot" style="background:'+esc(col(r))+'"></i>'+esc(air.name)+'</a></p>';
+  h+='<div class="stats2"><div><b>'+n0(d)+' km</b><span>'+n0(d/1.852)+' nautical miles</span></div><div><b>'+(avgD?Math.floor(avgD/60)+'h '+('0'+Math.round(avgD%60)).slice(-2)+'m':'-')+'</b><span>average flight time</span></div><div><b>'+r.week+'</b><span>round trips per week</span></div><div><b>'+Object.keys(r.ac).length+'</b><span>aircraft used</span></div></div>';
+  h+='<h2>Passengers and fares</h2><table class="tbl"><thead><tr><th>Class</th><th>Passengers</th><th>Avg fare</th></tr></thead><tbody>';
+  for(i=0;i<4;i++){if(r.px[i]>0||r.price[i]>0)h+='<tr><td>'+cls[i]+'</td><td>'+n0(r.px[i])+'</td><td>'+n0(r.price[i]/Math.max(1,r.pn))+'</td></tr>';}
+  h+='</tbody></table><h2>Profit</h2><p>'+n0(r.profit)+' <span class="muted">total flight profit on this route</span></p>';
+  h+='<h2>Flights</h2><table class="tbl"><thead><tr><th>Numbers</th><th>Departs</th><th>Time</th><th>Days</th></tr></thead><tbody>'+r.fl.map(function(f){return '<tr><td>'+(f.n[0]||'-')+' / '+(f.n[1]||'-')+(f.s?' <span class="muted">(stopover)</span>':'')+'</td><td>'+(f.o===r.a?'':'<span class="muted">'+esc(f.o)+'</span> ')+tm(f.t)+'</td><td>'+(f.du[0]?Math.floor(f.du[0]/60)+'h'+('0'+f.du[0]%60).slice(-2):'-')+'</td><td>'+(f.dw||[]).length+'/wk</td></tr>';}).join('')+'</tbody></table>';
+  side.innerHTML=h;side.scrollTop=0;side.querySelector('#bk').onclick=function(){panelHome();};
+}
+function panelAirport(c){
+  var A=APT[c],idx=[];ROUTES.forEach(function(r,i){if((r.a===c||r.b===c)&&!hidden[r.slug]&&LINES[i])idx.push(i);});
+  idx.sort(function(x,y){return ROUTES[y].week-ROUTES[x].week;});
+  var h='<button class="back2" id="bk">&larr; All routes</button><h1>'+esc(c)+'</h1><p class="muted">'+esc(A[2])+(A[3]&&A[3].toLowerCase().indexOf(A[2].toLowerCase())<0?', '+esc(A[3].split(',')[0]):'')+(A[4]?' ('+esc(A[4])+')':'')+'</p><div class="stats2"><div><b>'+idx.length+'</b><span>routes from here</span></div><div><b>'+n0(idx.reduce(function(s,i){return s+ROUTES[i].week;},0))+'</b><span>round trips per week</span></div></div><div class="rlist">'+idx.map(function(i){return riBtn(ROUTES[i],i);}).join('')+'</div>';
+  side.innerHTML=h;side.scrollTop=0;side.querySelector('#bk').onclick=function(){panelHome();};bindList();
+  map.setView([A[0],A[1]],Math.max(map.getZoom(),4),{animate:true});
+}
+/* ---- uploading ---- */
+function openUpload(){
+  var m=document.createElement('div');m.className='modal';var data=null;
+  m.innerHTML='<div class="sheet" role="dialog" aria-label="Upload flight data"><h2>Flight data for '+esc(AIR[SLUG].name)+'</h2><p class="muted" style="margin-bottom:6px">Choose the flight data file from the game. Nothing is saved until you press Save.</p><label for="u-file">Flight data file</label><input id="u-file" type="file"><label for="u-text">Or paste the contents</label><textarea id="u-text" style="min-height:90px" placeholder="[{&quot;flightId&quot;: ..."></textarea><div class="msg" id="u-msg"></div><div class="actions"><button class="btn ghost" id="u-read" type="button">Read data</button><button class="btn" id="u-save" type="button" disabled>Save to site</button>'+(ROUTES.length?'<button class="btn ghost" id="u-del" type="button">Remove route data</button>':'')+'<button class="btn ghost" id="u-x" type="button">Cancel</button></div></div>';
+  document.body.appendChild(m);
+  var msg=m.querySelector('#u-msg');function say(t,e){msg.className='msg'+(e?' err':'');msg.textContent=t;}
+  m.querySelector('#u-x').onclick=function(){m.remove();};
+  m.querySelector('#u-read').onclick=async function(){
+    data=null;m.querySelector('#u-save').disabled=true;say('Reading...');
+    try{
+      var f=m.querySelector('#u-file').files[0],txt=f?await f.text():m.querySelector('#u-text').value;
+      if(!txt.trim())throw new Error('Choose a file or paste the data first.');
+      var res=compact(JSON.parse(txt)),pairs={},codes={},unk={};
+      res.flights.forEach(function(x){pairs[x.o<x.d?x.o+x.d:x.d+x.o]=1;codes[x.o]=1;codes[x.d]=1;});
+      Object.keys(codes).forEach(function(c){if(!APT[c])unk[c]=1;});
+      data={v:1,flights:res.flights};
+      if(JSON.stringify(data).length>1400000)throw new Error('That file is too large.');
+      say('Found '+res.flights.length+' flights on '+Object.keys(pairs).length+' routes between '+Object.keys(codes).length+' airports.'+(res.skipped?' '+res.skipped+' entries were skipped.':'')+(Object.keys(unk).length?' These codes are not in the airport list and will not be drawn: '+Object.keys(unk).join(', ')+'.':'')+(ROUTES.length?' Saving replaces the current route data.':''));
+      m.querySelector('#u-save').disabled=false;
+    }catch(e){say(e instanceof SyntaxError?'That does not look like valid JSON data.':e.message,true);}
+  };
+  m.querySelector('#u-save').onclick=async function(){
+    if(!data)return;say('Saving...');
+    var r=await sb.rpc('save_routes',{p_slug:SLUG,p_data:data});
+    if(r.error){say(r.error.message,true);return;}
+    m.remove();await loadRows();drawMap(true);panelHome();
+  };
+  var del=m.querySelector('#u-del');
+  if(del)del.onclick=async function(){
+    if(!confirm('Remove all route data for this airline?'))return;
+    var r=await sb.rpc('delete_routes',{p_slug:SLUG});if(r.error){say(r.error.message,true);return;}
+    m.remove();await loadRows();drawMap(true);panelHome();
+  };
+}
+if(!cfg||!cfg.SUPABASE_URL||!cfg.SUPABASE_KEY){fail('Site not set up','config.js is missing or incomplete.');}
+else if(typeof supabase==='undefined'||typeof L==='undefined'){fail('Could not load','A script needed for the map did not load. Try again without an ad blocker.');}
+else{sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_KEY);init().catch(function(e){fail('Something went wrong',e.message);});}
+</script>
+</body></html>
